@@ -1,0 +1,78 @@
+# =============================================================================
+# tinycc lexical specification  (regex table)
+#
+# Basis : doc/grammar.ebnf  (ISO/IEC 14977)
+# Syntax: POSIX ERE -- same as grep -E / std::regex::extended.
+#         The regex column is written unquoted; blanks inside it are layout only.
+#         Escape ERE metacharacters when the literal char is meant:
+#         \+  \*  \(  \)  \{  \}  \[  \]  \.  \\  \|
+#
+# Lexing rules (standard longest-match semantics)
+#   1. Maximal munch: take the longest prefix that matches any rule.
+#   2. On a tie, the rule listed FIRST wins -> keywords must precede identifier,
+#      multi-char operators (== != <= >=) must precede their single-char forms.
+#   3. Whitespace and comments produce no token; the lexer skips them.
+#   4. No rule matches        -> TOKEN_INVALID (+ byte offset of the bad char)
+#   5. End of input           -> TOKEN_EOF
+#
+# Column layout:  TokenKind | regex | note
+# =============================================================================
+
+
+# --- keywords ---------------------------------------------------------------
+# Matched before identifier; every one of them is quoted in grammar.ebnf.
+TOKEN_KW_INT             int               type = 'int'
+TOKEN_KW_FLOAT           float             type = 'float'
+TOKEN_KW_DOUBLE          double            type = 'double'
+TOKEN_KW_VOID            void              type = 'void'
+TOKEN_KW_RETURN          return            returnStatement
+TOKEN_KW_IF              if                ifStatement
+TOKEN_KW_ELSE            else              ifStatement (optional branch)
+TOKEN_KW_WHILE           while             whileStatement
+TOKEN_KW_FOR             for               forStatement
+
+
+
+# --- identifiers and literals -----------------------------------------------
+TOKEN_IDENT              [A-Za-z_][A-Za-z0-9_]*               identifier
+TOKEN_NUMBER             [0-9]+(\.[0-9]*)?                    number
+
+
+# --- operators --------------------------------------------------------------
+# Longest match already resolves "==" vs "=", but keep 2-char rules first.
+TOKEN_EQ                 ==                equalityExpr
+TOKEN_NE                 !=                equalityExpr
+TOKEN_LE                 <=                relationalExpr
+TOKEN_GE                 >=                relationalExpr
+TOKEN_LT                 <                 relationalExpr
+TOKEN_GT                 >                 relationalExpr
+TOKEN_ASSIGN             =                 varDecl / assignment
+
+TOKEN_PLUS               \+                additiveExpr
+TOKEN_MINUS              -                 additiveExpr / unaryExpr
+TOKEN_STAR               \*                multiplicativeExpr
+TOKEN_SLASH              /                 multiplicativeExpr
+TOKEN_NOT                !                 unaryExpr
+
+# NOTE: '-' is lexed once as TOKEN_MINUS; whether it is binary or unary is a
+#       parser decision (additiveExpr vs unaryExpr), never a lexer decision.
+
+
+# --- delimiters -------------------------------------------------------------
+TOKEN_LPAREN             \(                function / functionCall / '( expr )'
+TOKEN_RPAREN             \)
+TOKEN_LBRACE             \{                block
+TOKEN_RBRACE             \}
+TOKEN_COMMA              ,                 parameterList / argumentList
+TOKEN_SEMI               ;                 varDecl / assignment / return / for
+
+
+# --- skipped (no token emitted) ---------------------------------------------
+(skip)                   [ \t\r\n]+        whitespace
+(skip)                   //[^\n]*          line comment
+(skip)                   /\*([^*]|\*+[^*/])*\*+/   block comment, NOT nestable
+
+
+# --- fallback ---------------------------------------------------------------
+TOKEN_INVALID            .                 one char, report offset
+TOKEN_EOF                (input end \0)    end of input

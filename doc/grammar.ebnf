@@ -1,0 +1,71 @@
+(* ========================================================================= *)
+(* tinycc grammar                                                            *)
+(* Dialect: ISO/IEC 14977 Extended BNF                                       *)
+(*                                                                           *)
+(*   'x'   terminal symbol        ,   concatenation                          *)
+(*   [x]   optional               ;   rule terminator                        *)
+(*   {x}   repetition (0 or more) |   alternation                            *)
+(*   (x)   grouping               -   exception                              *)
+(*   ?x?   special sequence (token defined outside EBNF, see doc/lex.txt)    *)
+(*                                                                           *)
+(* Meta-identifiers are written without '_', because ISO 14977 meta-          *)
+(* identifiers may consist of letters and digits only.                       *)
+(* ========================================================================= *)
+
+program             = { function } ;
+
+function            = type , identifier , '(' , [ parameterList ] , ')' , block ;
+
+parameterList       = type , identifier , { ',' , type , identifier } ;
+
+type                = 'int' | 'float' | 'double' | 'void';
+
+block               = '{' , { statement } , '}' ;
+
+statement           = varDecl
+                    | assignment
+                    | expression , ';'
+                    | returnStatement
+                    | ifStatement
+                    | whileStatement
+                    | forStatement
+                    | block ;
+
+varDecl             = type , identifier , [ '=' , expression ] , ';' ;
+
+assignment          = identifier , '=' , expression , ';' ;
+
+functionCall        = identifier , '(' , [ argumentList ] , ')' ;
+
+argumentList        = expression , { ',' , expression } ;
+
+returnStatement     = 'return' , [ expression ] , ';' ;
+
+ifStatement         = 'if' , '(' , expression , ')' , statement , [ 'else' , statement ] ;
+
+whileStatement      = 'while' , '(' , expression , ')' , statement ;
+
+forStatement        = 'for' , '(' , [ expression ] , ';' , [ expression ] , ';' ,
+                          [ expression ] , ')' , statement ;
+
+expression          = equalityExpr ;
+
+equalityExpr        = relationalExpr , { ( '==' | '!=' ) , relationalExpr } ;
+
+relationalExpr      = additiveExpr , { ( '<' | '<=' | '>' | '>=' ) , additiveExpr } ;
+
+additiveExpr        = multiplicativeExpr , { ( '+' | '-' ) , multiplicativeExpr } ;
+
+multiplicativeExpr  = unaryExpr , { ( '*' | '/' ) , unaryExpr } ;
+
+unaryExpr           = [ ( '-' | '!' ) ] , primaryExpr ;
+
+primaryExpr         = number
+                    | identifier
+                    | functionCall
+                    | '(' , expression , ')' ;
+
+identifier          = ? letter or '_' , followed by letters, digits or '_' ? ;
+
+number              = ? one or more digits, optionally followed by '.'
+                        and zero or more digits ? ;
